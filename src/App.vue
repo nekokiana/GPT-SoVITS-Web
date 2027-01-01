@@ -29,7 +29,7 @@ const showSplit = ref(false)
 const showModels = ref(false)
 const showHelp = ref(false)
 const gpu = ref<boolean>()
-const { busy, task, status, provider, warnings, result, cancel, start, fail, resetStatus, engine } = useInference()
+const { busy, task, status, provider, warnings, result, cancel, start, fail, resetStatus, engine, directory, selectSource } = useInference()
 const target = useTemplateRef('target')
 
 onMounted(async () => {
@@ -123,7 +123,7 @@ function synthesize() {
         </fieldset>
         <RunStatus :status :warnings />
         <div class="row generate">
-          <span class="privacy"><ShieldCheck :size="16" />音频和文本仅在本机处理<span>首次按需下载约 2 GB</span></span>
+          <span class="privacy"><ShieldCheck :size="16" />音频和文本仅在本机处理<span>{{ directory ? '使用本地 ONNX' : '首次按需下载约 2 GB' }}</span></span>
           <button v-if="busy" class="primary stop" @click="cancel">
             <Square :size="15" fill="currentColor" />{{ task === 'prepare' ? '停止下载' : '停止合成' }}
           </button>
@@ -154,7 +154,7 @@ function synthesize() {
   </main>
 
   <SplitTool v-model="showSplit" v-model:text="text" />
-  <ModelManager v-model="showModels" :engine :options :busy="busy || filesPending" :gpu="!!gpu" :downloading="task === 'prepare'"
+  <ModelManager v-model="showModels" :directory :select-source="selectSource" :engine :options :busy="busy || filesPending" :gpu="!!gpu" :downloading="task === 'prepare'"
     @prepare="start(options)" @stop="cancel" @clear="resetStatus()">
     <RunStatus v-if="showModels" :status :warnings idle-label="等待操作" />
   </ModelManager>
@@ -168,7 +168,7 @@ function synthesize() {
       <h3>输入文本并合成</h3>
       <p>每行单独生成，按设置的停顿拼接。长文本可在手动切分中预览、复制或应用分段。按 Ctrl 或 ⌘ 加 Enter 开始合成。完成后可试听和下载 WAV。</p>
       <h3>本机处理与存储</h3>
-      <p>首次使用会按需下载模型和词典，完整缓存两个版本约需 2.7 GB。模型保存在浏览器中，音频与文本不会上传。关闭或刷新网页前请先保存结果。</p>
+      <p>可以在模型管理中选择本地 ONNX 根目录，刷新页面后需重新选择。在线模式首次使用会按需下载模型和词典，完整缓存两个版本约需 2.7 GB。模型保存在浏览器中，音频与文本不会上传。关闭或刷新网页前请先保存结果。</p>
       <div class="row guide-links">
         <div class="actions">
           <a class="action" :href="japaneseLicense" target="_blank" rel="noopener">Open JTalk 许可</a>

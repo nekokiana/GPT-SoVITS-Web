@@ -1,12 +1,30 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Boxes, Download, RefreshCw, Square, Trash2 } from 'lucide-vue-next'
+import { Boxes, Download, FolderOpen, RefreshCw, Square, Trash2 } from 'lucide-vue-next'
 import type { BundleStatus, Options, TTS } from 'gpt-sovits-browser'
 import Modal from './Modal.vue'
 
 const open = defineModel<boolean>({ required: true })
-const props = defineProps<{ engine: TTS; options: Options; busy: boolean; downloading: boolean; gpu: boolean }>()
+const props = defineProps<{ engine: TTS; directory: string; selectSource: (options: Options, files?: File[]) => Promise<void>; options: Options; busy: boolean; downloading: boolean; gpu: boolean }>()
 const emit = defineEmits<{ prepare: []; stop: []; clear: [] }>()
+const selecting = ref(false)
+const picker = ref<HTMLInputElement>()
+async function choose(input?: HTMLInputElement) {
+  const files = input ? Array.from(input.files ?? []) : undefined
+  if (input) input.value = ''
+  if (files && !files.length) return
+  refreshId++
+  loading.value = false
+  selecting.value = true
+  confirm.value = false
+  message.value = error.value = ''
+  try {
+    await props.selectSource(props.options, files)
+    await refresh()
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e)
+  } finally { selecting.value = false }
+}
 const bundles = ref<BundleStatus[]>([])
 const confirm = ref(false)
 const clearing = ref(false)
@@ -53,7 +71,9 @@ watch(open, visible => {
     bundles.value = []
     message.value = ''
     confirm.value = false
-    refresh()
+    loading.value = false
+    error.value = ''
+    if (props.directory) refresh()
   } else refreshId++
 })
 watch(() => props.downloading, (busy, wasBusy) => {
@@ -75,9 +95,18 @@ watch(() => props.downloading, (busy, wasBusy) => {
         </select>
       </div>
       <p class="hint">{{ gpu ? '已检测到硬件 WebGPU 适配器。' : '未检测到硬件 WebGPU，建议使用 WASM。' }}自动模式会在 GPU 推理失败时尝试 WASM。</p>
+      <div class="row source">
+        <strong>{{ directory ? '本地 · ' + directory : '在线模型' }}</strong>
+        <input ref="picker" type="file" hidden webkitdirectory @change="choose(picker)" />
+        <button class="action" :disabled="busy || clearing || selecting" @click="picker?.click()">
+          <FolderOpen :size="17" />选择本地目录
+        </button>
+      </div>
+      <p class="hint">选择含 gpt 和 v2ProPlus 或 v5turbo 的可信目录。文件仅在本机读取，刷新后需重新选择。</p>
+      <button v-if="directory" class="action" :disabled="busy || selecting" @click="choose()">切回在线模型</button>
       <div class="row subhead">
         <h3>当前模型资源</h3>
-        <button class="action" :disabled="busy || loading || clearing" @click="refresh"><RefreshCw :size="15" />刷新清单</button>
+        <button class="action" :disabled="busy || loading || clearing || selecting" @click="refresh"><RefreshCw :size="15" />{{ bundles.length || directory ? '刷新清单' : '读取在线清单' }}</button>
       </div>
       <div v-for="bundle in bundles" :key="bundle.version" class="bundle">
         <div class="row">
@@ -87,8 +116,9 @@ watch(() => props.downloading, (busy, wasBusy) => {
         <div class="track"><div :style="{ width: (bundle.stored / bundle.bytes) * 100 + '%' }"></div></div>
       </div>
       <p v-if="loading" class="hint">正在读取清单…</p>
-      <p class="hint">合成时按需下载。完整缓存包含全部语种词典与多音字模型，两个版本共用一份 GPT。缓存命中后仍会读取清单并校验本地文件。</p>
-      <details>
+      <p v-if="directory" class="hint">已选择本地模型。合成时逐个校验文件，运行库随网页提供。</p>
+      <p v-else class="hint">合成时按需下载。完整缓存包含全部语种词典与多音字模型，两个版本共用一份 GPT。缓存命中后仍会读取清单并校验本地文件。</p>
+      <details v-if="!directory">
         <summary>构建时配置的清单地址</summary>
         <code>{{ engine.modelUrls.gpt }}</code>
         <code>{{ engine.modelUrls[options.version] }}</code>
@@ -103,12 +133,12 @@ watch(() => props.downloading, (busy, wasBusy) => {
           <button class="primary small danger-fill" @click="clear">确认清空</button>
         </div>
       </template>
-      <div v-else class="row footer">
+      <div v-else-if="!directory" class="row footer">
         <button class="action muted" :disabled="busy || clearing" @click="confirm = true"><Trash2 :size="16" />清空缓存</button>
         <button v-if="downloading" class="primary small" @click="emit('stop')">
           <Square :size="15" />停止下载
         </button>
-        <button v-else class="primary small" :disabled="busy || loading || clearing || !bundles.length" @click="emit('prepare')">
+        <button v-else class="primary small" :disabled="busy || loading || clearing || selecting || !bundles.length" @click="emit('prepare')">
           <Download :size="17" />{{ !bundles.length ? '缓存当前模型' : missing ? '缓存当前模型 · ' + size(missing) : '校验缓存' }}
         </button>
       </div>
@@ -118,6 +148,7 @@ watch(() => props.downloading, (busy, wasBusy) => {
 
 <style scoped>
 .manager { display: grid; gap: 13px }
+.source { flex-wrap: wrap; gap: 8px; font-size: 14px; overflow-wrap: anywhere }
 .subhead { padding-top: 13px; border-top: 1px solid var(--line); margin-top: 5px }
 .bundle .row { font-size: 13px; flex-wrap: wrap }
 .bundle .row span { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums }

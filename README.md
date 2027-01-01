@@ -1,14 +1,23 @@
 # GPT-SoVITS WebUI
 
-在浏览器内用原版 **v2ProPlus 或 v5turbo** 合成语音。Vue 3 提供界面，推理由独立的 [gpt-sovits-browser](https://github.com/nekokiana/GPT-SoVITS-JS) 包完成。部署只需静态文件。模型由浏览器从 [ModelScope](https://modelscope.cn/models/leletxh/GPT-SoVITS-ONNX) 按需下载，参考录音、文本和输出音频都留在本机。
+在浏览器内用原版 **v2ProPlus 或 v5turbo** 合成语音。Vue 3 提供界面，推理由独立的 [gpt-sovits-browser](https://github.com/nekokiana/GPT-SoVITS-JS) 包完成。部署只需静态文件。支持直接读取本地 ONNX 目录，也可由浏览器从 [ModelScope](https://modelscope.cn/models/leletxh/GPT-SoVITS-ONNX) 按需下载，参考录音、文本和输出音频都留在本机。
 
 [在线体验](https://modelscope.cn/studios/leletxh/GPT-SoVITS-Web) · [下载静态网页](https://github.com/nekokiana/GPT-SoVITS-Web/releases/latest) · [JavaScript 推理包](https://github.com/nekokiana/GPT-SoVITS-JS/releases/latest)
 
 ![网页中的参考音频、合成文本和推理设置](docs/webui.png)
 
+## 使用本地 ONNX
+
+打开「模型管理」→「选择本地目录」，选择 [共享转换器](https://github.com/nekokiana/GPT-SoVITS-ONNX-Exporter) 导出的 models 根目录，或 [C++ 下载器](https://github.com/nekokiana/GPT-SoVITS-CPP) 已下载的目录。仅支持可信的完整目录。
+
+- 目录必须包含 gpt 和至少一个声学模型子目录（v2ProPlus、v5turbo）。保留各自的 manifest.json、全部计算图和词典等资源。单个 ONNX、PT 或 CKPT 文件不能直接合成。
+- 导入时检查结构和大小，推理时逐个检查 SHA-256。文件有误会停止并提示，绝不从网络替换本地权重。推理运行库使用网页自带的 WASM。
+- 切换来源会释放旧推理实例。刷新后需重新选择目录。在线缓存管理请先点「读取在线清单」。
+- 本地端到端测试可设置 GSV_LOCAL_DIR、GSV_REFERENCE、GSV_TRANSCRIPT 和 GSV_BROWSER 后运行 `node --test --test-name-pattern="local ONNX" tests/browser.e2e.cjs`。
+
 ## 开始使用
 
-1. 在近期桌面版 Chromium 或 Edge 中通过 HTTPS 或 localhost 打开网页。首次按需下载约 2 GB 的资源，浏览器还需要足够的内存和存储空间。
+1. 在近期桌面版 Chromium 或 Edge 中通过 HTTPS 或 localhost 打开网页。在线模式首次按需下载约 2 GB 的资源，浏览器还需要足够的内存和存储空间。
 2. 选择、拖入或录制有权使用的清晰单人语音。每段 3–10 秒，单文件上限 50 MiB，推荐 WAV。只在开始录音时请求麦克风权限。
 3. 填写录音原话和语种，选择模型。输入合成文本，按“合成语音”或 Ctrl/⌘ + Enter。默认不切句，仅按显式换行分段。手动切分支持四句、50 字、中文句号、英文句号和标点五种方式，确认应用后才改变文本。
 4. 状态文字和总进度条始终占用固定位置。加载、推理、分段和自动回退共用进度，完成后才到 100%。可中途停止，已下载并缓存的模型保留。
@@ -40,7 +49,7 @@ python -m http.server 8080 --bind 127.0.0.1
 
 ## 源码构建
 
-使用 Node.js 22.12 以上和兼容的 pnpm。当前代码通过 GitHub Release 的固定版本 URL 引用 [gpt-sovits-browser 0.1.1](https://github.com/nekokiana/GPT-SoVITS-JS/releases/tag/v0.1.1)，锁文件中保留 SHA-512 完整性摘要。安装依赖时需要能读取 GitHub Release。无须预先克隆推理仓库或安装 Python。
+使用 Node.js 22.12 以上和兼容的 pnpm。当前代码通过 GitHub Release 的固定版本 URL 引用 [gpt-sovits-browser 0.2.0](https://github.com/nekokiana/GPT-SoVITS-JS/releases/tag/v0.2.0)，锁文件中保留 SHA-512 完整性摘要。安装依赖时需要能读取 GitHub Release。无须预先克隆推理仓库或安装 Python。
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
@@ -97,4 +106,4 @@ pnpm run test:browser
 
 ## 许可
 
-代码沿用 [RVC-Boss/GPT-SoVITS](https://github.com/RVC-Boss/GPT-SoVITS) 的 [MIT 许可](LICENSE)。请保留构建产物中的第三方许可。权重及词典的来源和分发条件见[资源说明](https://github.com/nekokiana/GPT-SoVITS-JS/blob/main/tools/web_onnx/NOTICE.md)。
+代码沿用 [RVC-Boss/GPT-SoVITS](https://github.com/RVC-Boss/GPT-SoVITS) 的 [MIT 许可](LICENSE)。请保留构建产物中的第三方许可。权重及词典的来源和分发条件见[资源说明](https://github.com/nekokiana/GPT-SoVITS-ONNX-Exporter/blob/main/tools/web_onnx/NOTICE.md)。

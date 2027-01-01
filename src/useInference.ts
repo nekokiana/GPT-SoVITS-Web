@@ -19,7 +19,25 @@ export function useInference() {
     VITE_SOVITS_V5T_URL: import.meta.env.VITE_SOVITS_V5T_URL,
     VITE_ORT_WASM_URL: import.meta.env.VITE_ORT_WASM_URL,
   }, document.baseURI, localRuntime)
-  const engine = createTTS({ modelUrls })
+  const engine = shallowRef(createTTS({ modelUrls }))
+  const directory = ref('')
+  async function selectSource(options: Options, files?: File[]) {
+    if (busy.value) return
+    const next = files ? createTTS({ localFiles: files, modelUrls: { runtime: localRuntime } }) : createTTS({ modelUrls })
+    let version = options.version
+    if (files) {
+      const has = (name: string) => files.some(f => f.webkitRelativePath.endsWith('/' + name + '/manifest.json'))
+      if (!has(version)) version = version === 'v5turbo' ? 'v2ProPlus' : 'v5turbo'
+      try { await next.inspect(version) } catch (error) { next.dispose(); throw error }
+    }
+    if (busy.value) { next.dispose(); return }
+    engine.value.dispose()
+    engine.value = next
+    directory.value = files?.[0]?.webkitRelativePath.split('/')[0] ?? ''
+    options.version = version
+    provider.value = undefined
+    resetStatus()
+  }
   const task = ref<'prepare' | 'synthesize'>()
   const busy = computed(() => !!task.value)
   const status = ref<RunState>({ kind: 'idle', message: '等待合成', fraction: 0 })
@@ -53,10 +71,10 @@ export function useInference() {
       if (job) {
         provider.value = undefined
         const refFree = options.version === 'v2ProPlus' && options.refFree
-        result.value = await engine.synthesize({ ...options, refFree, ...job, ...events })
+        result.value = await engine.value.synthesize({ ...options, refFree, ...job, ...events })
         status.value = { kind: 'success', message: '合成完成，可在下方试听', fraction: 1 }
       } else {
-        await engine.prepare({ version: options.version, ...events })
+        await engine.value.prepare({ version: options.version, ...events })
         status.value = { kind: 'success', message: options.version + ' 和共用模型已缓存并通过校验', fraction: 1 }
       }
     } catch (error) {
@@ -67,6 +85,6 @@ export function useInference() {
     } finally { task.value = undefined }
   }
 
-  onUnmounted(engine.dispose)
-  return { engine, busy, task, status, provider, warnings, result, cancel: engine.cancel, start, fail, resetStatus }
+  onUnmounted(() => engine.value.dispose())
+  return { engine, busy, task, status, provider, warnings, result, directory, selectSource, cancel: () => engine.value.cancel(), start, fail, resetStatus }
 }

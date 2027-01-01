@@ -168,6 +168,7 @@ test('recording cancellation and automatic stop use only simulated media tracks'
 test('late responses from a closed manager cannot overwrite the selected version', { skip: !reference }, async () => {
   await radio('v5turbo')
   await press('模型管理')
+  await press('读取在线清单')
   const name = page.locator('.manager .bundle strong').last()
   await name.filter({ hasText: 'v5turbo' }).waitFor()
   const oldManifest = await page.locator('.manager code').last().textContent()
@@ -184,6 +185,7 @@ test('late responses from a closed manager cannot overwrite the selected version
     await press('关闭')
     await radio('v2ProPlus')
     await press('模型管理')
+    await press('读取在线清单')
     await name.filter({ hasText: 'v2ProPlus' }).waitFor()
     const done = page.waitForEvent('requestfinished', { predicate: request => request.url() === oldManifest })
     resume.resolve()
@@ -199,6 +201,7 @@ test('late responses from a closed manager cannot overwrite the selected version
 
 test('download and verify the current package, detect cache hits', { skip: !reference }, async () => {
   await press('模型管理')
+  await press('读取在线清单')
   const ready = page.locator('.manager').getByText(/已缓存并通过校验/)
   await page.getByRole('button', { name: /缓存当前模型/ }).click()
   await ready.waitFor({ timeout: 180000 })
@@ -299,7 +302,7 @@ async function generate(name, rate) {
 }
 
 test('upload, stop, synthesize both versions, change speed and download', { skip: !reference || !transcript }, async () => {
-  const input = page.locator('input[type=file]:not([multiple])')
+  const input = page.locator('input[type=file]:not([multiple]):not([webkitdirectory])')
   await input.setInputFiles({ name: 'invalid.wav', mimeType: 'audio/wav', buffer: Buffer.from('invalid') })
   await page.getByText(/无法解码/).waitFor()
   await input.setInputFiles(reference)
@@ -366,7 +369,7 @@ test('device creation failure retries through WASM and preserves the chosen seed
         return original.call(this, new Blob([fault, blob], { type: blob.type }))
       }
     })
-    await page.locator('input[type=file]:not([multiple])').setInputFiles(reference)
+    await page.locator('input[type=file]:not([multiple]):not([webkitdirectory])').setInputFiles(reference)
     await button('播放参考音频').waitFor()
     await page.locator('#target').fill('Today is a good day.')
     await page.getByLabel('合成文本语种').selectOption('en')
@@ -383,4 +386,27 @@ test('device creation failure retries through WASM and preserves the chosen seed
     const meta = await page.locator('.result-meta').innerText()
     assert.match(meta, /WASM/)
     assert.match(meta, /5321/)
+  })
+
+test('local ONNX directory synthesizes both versions without remote weights',
+  { skip: !process.env.GSV_LOCAL_DIR || !reference || !transcript }, async () => {
+    await page.goto(url)
+    await page.route('**/manifest.json*', route => route.abort())
+    await press('模型管理')
+    await page.locator('#backend').selectOption(process.env.GSV_GPU === '1' ? 'webgpu' : 'wasm')
+    await page.locator('input[webkitdirectory]').setInputFiles(path.resolve(process.env.GSV_LOCAL_DIR))
+    await button('切回在线模型').waitFor()
+    await page.locator('.bundle').nth(1).waitFor()
+    await snap('local-directory')
+    await button('关闭').filter({ visible: true }).click()
+    const start = requests.length
+    await page.locator('input[type=file]:not([multiple]):not([webkitdirectory])').setInputFiles(reference)
+    await button('播放参考音频').waitFor()
+    await page.locator('#prompt').fill(transcript)
+    await page.getByLabel('参考音频语种').selectOption('en')
+    await page.locator('#target').fill('你好，今天天气很好。')
+    await generate('local-v2pp', 32000)
+    await radio('v5turbo')
+    await generate('local-v5t', 48000)
+    assert.deepEqual(requests.slice(start).filter(p => /\.(onnx|json|pack|f32)$/.test(p)), [])
   })
