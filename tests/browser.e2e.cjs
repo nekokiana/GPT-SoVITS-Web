@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const path = require('node:path')
 const fs = require('node:fs/promises')
 const { launch } = require('./browser-options.cjs')
+const { allowedRequest } = require('./network.cjs')
 
 // Run against a static build with a locally provided, non-sensitive English WAV.
 const url = process.env.GSV_TEST_URL || 'http://127.0.0.1:5187/'
@@ -41,8 +42,8 @@ before(async () => {
   page.on('request', req => {
     const u = new URL(req.url())
     if (u.protocol === 'blob:' || u.protocol === 'data:') return
-    if (!allowed.includes(u.origin) || req.method() !== 'GET' || req.postData()) violations.push(req.url())
-    requests.push(u.pathname)
+    if (!allowedRequest(req, allowed)) violations.push(u.origin + u.pathname)
+    if (!req.redirectedFrom()) requests.push(u.pathname)
   })
   await page.goto(url)
   await page.locator('.workspace').waitFor()
