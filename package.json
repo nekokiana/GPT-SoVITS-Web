@@ -1,0 +1,38 @@
+{
+  "name": "gpt-sovits-web",
+  "version": "0.1.0",
+  "description": "Vue 3 WebUI for GPT-SoVITS in-browser speech synthesis",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nekokiana/GPT-SoVITS-Web.git"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "vue-tsc --noEmit",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --import tsx --test tests/*.test.mjs",
+    "test:browser": "node --test tests/browser.e2e.cjs"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "gpt-sovits-browser": "https://github.com/nekokiana/GPT-SoVITS-JS/releases/download/v0.1.1/gpt-sovits-browser-0.1.1.tgz",
+    "lucide-vue-next": "0.577.0",
+    "vue": "3.5.48"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@vitejs/plugin-vue": "6.1.2",
+    "@webgpu/types": "^0.1.74",
+    "playwright-core": "1.62.1",
+    "tsx": "^4.20.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.6",
+    "vue-tsc": "3.4.5"
+  }
+}
